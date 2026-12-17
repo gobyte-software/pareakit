@@ -1,0 +1,6 @@
+# IDE
+.idea/
+
+# Test and build output
+*.out
+*.test

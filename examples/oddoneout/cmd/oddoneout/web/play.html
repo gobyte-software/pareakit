@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odd One Out</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <p class="status" id="status"></p>
+
+  <!-- Before sitting down. -->
+  <section id="join">
+    <h1>Odd One Out</h1>
+    <form class="card" id="join-form">
+      <label for="code">Table code</label>
+      <input class="code" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" required>
+      <label for="name">Your name</label>
+      <input id="name" maxlength="24" autocomplete="nickname" required>
+      <button>Join</button>
+      <p class="error" id="join-error"></p>
+    </form>
+  </section>
+
+  <!-- Waiting for the game to start. -->
+  <section id="lobby" hidden>
+    <h1>Table <span id="lobby-code"></span></h1>
+    <div class="card">
+      <ul class="players" id="lobby-players"></ul>
+    </div>
+    <p class="muted" id="lobby-hint"></p>
+    <button id="start" hidden>Start the game</button>
+    <p class="error" id="lobby-error"></p>
+  </section>
+
+  <!-- The game. -->
+  <section id="game" hidden>
+    <div class="card">
+      <p class="muted" id="role-label"></p>
+      <p class="word" id="word"></p>
+      <p class="muted" id="role-hint"></p>
+    </div>
+    <h2><span id="phase"></span> · <span class="timer" id="timer"></span></h2>
+    <div class="card">
+      <ul class="players" id="game-players"></ul>
+    </div>
+    <button id="ready" hidden>I'm ready to vote</button>
+    <p class="error" id="game-error"></p>
+  </section>
+
+  <!-- The result. -->
+  <section id="ended" hidden>
+    <h1 id="verdict"></h1>
+    <div class="card">
+      <p>The word was</p>
+      <p class="word" id="result-word"></p>
+      <p>The odd one out was <strong id="result-odd-one"></strong>.</p>
+    </div>
+    <h2>Votes</h2>
+    <div class="card">
+      <ul class="players" id="result-players"></ul>
+    </div>
+    <button id="again">Play again</button>
+  </section>
+</main>
+
+<script type="module">
+import { join, savedSeat } from "/pareakit.js";
+
+const $ = (id) => document.getElementById(id);
+let seat = null;
+let me = null;      // this player's id
+let deadline = 0;   // when the phase ends, on this phone's clock
+
+function show(section) {
+  for (const id of ["join", "lobby", "game", "ended"]) $(id).hidden = id !== section;
+}
+
+function connect(options) {
+  $("join-error").textContent = "";
+  seat = join({
+    ...options,
+    onJoined: (playerId) => { me = playerId; },
+    onStatus: (status) => { $("status").textContent = status.endsWith("connecting") ? status + "…" : ""; },
+    onView: (view, state) => (state === "lobby" ? renderLobby(view) : renderGame(view)),
+    onEnded: renderResult,
+    onError: (code, message) => {
+      const where = !$("lobby").hidden ? "lobby-error" : !$("game").hidden ? "game-error" : "join-error";
+      $(where).textContent = message;
+      if (code === "table_closed" || $(where).id === "join-error") show("join");
+    },
+  });
+}
+
+// Builds one row of a player list. Names go in as text, never as HTML.
+function row(player, tag, done) {
+  const li = document.createElement("li");
+  if (player.connected === false) li.className = "away";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = player.name + (player.id === me ? " (you)" : "");
+  li.append(name);
+  if (tag) {
+    const span = document.createElement("span");
+    span.className = "tag" + (done ? " done" : "");
+    span.textContent = tag;
+    li.append(span);
+  }
+  return li;
+}
+
+function renderLobby(view) {
+  show("lobby");
+  $("lobby-error").textContent = "";
+  $("lobby-code").textContent = view.code;
+  $("lobby-players").replaceChildren(
+    ...view.players.map((p) => row(p, p.connected ? "" : "away")));
+  const missing = view.minPlayers - view.players.length;
+  $("lobby-hint").textContent = missing > 0
+    ? `Waiting for ${missing} more player${missing === 1 ? "" : "s"}.`
+    : view.canStart ? "" : "Waiting for the game to start.";
+  $("start").hidden = !view.canStart;
+}
+
+function renderGame(view) {
+  show("game");
+  $("game-error").textContent = "";
+  deadline = Date.now() + view.secondsLeft * 1000;
+  tick();
+
+  $("role-label").textContent = view.oddOne ? "You are" : "The word is";
+  $("word").textContent = view.oddOne ? "the odd one out" : view.word;
+  $("role-hint").textContent = view.oddOne
+    ? "Everyone else knows a secret word. Blend in."
+    : "One player does not know it. Talk about it without saying it.";
+
+  const voting = view.phase === "vote";
+  $("phase").textContent = voting ? "Who is the odd one out?" : "Talk it over";
+  const iAmDone = view.players.find((p) => p.id === me)?.done;
+  $("ready").hidden = voting || iAmDone;
+
+  $("game-players").replaceChildren(...view.players.map((p) => {
+    const tag = !p.connected ? "away" : p.done ? (voting ? "voted" : "ready") : "";
+    const li = row(p, tag, p.done);
+    if (voting && !view.votedFor && p.id !== me) {
+      const button = document.createElement("button");
+      button.textContent = "Vote";
+      button.onclick = () => seat.action("vote", p.id);
+      li.append(button);
+    } else if (view.votedFor === p.id) {
+      li.append(Object.assign(document.createElement("span"), { className: "tag done", textContent: "your vote" }));
+    }
+    return li;
+  }));
+}
+
+function tick() {
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("timer").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+}
+setInterval(tick, 250);
+
+function renderResult(result) {
+  show("ended");
+  const oddOne = result.players.find((p) => p.id === result.oddOne);
+  const iAmOddOne = result.oddOne === me;
+  $("verdict").textContent = result.caught
+    ? (iAmOddOne ? "You were caught" : "You caught the odd one out")
+    : (iAmOddOne ? "You got away with it" : "The odd one out got away");
+  $("result-word").textContent = result.word;
+  $("result-odd-one").textContent = oddOne.name;
+  const names = Object.fromEntries(result.players.map((p) => [p.id, p.name]));
+  $("result-players").replaceChildren(...result.players.map((p) =>
+    row(p, (p.votedFor ? "voted " + names[p.votedFor] : "no vote") + " · got " + p.votes, p.id === result.oddOne)));
+}
+
+$("join-form").onsubmit = (event) => {
+  event.preventDefault();
+  connect({ code: $("code").value, name: $("name").value });
+};
+$("start").onclick = () => seat.start();
+$("ready").onclick = () => seat.action("ready");
+$("again").onclick = () => show("join");
+
+// The host screen links here with the code filled in.
+$("code").value = new URLSearchParams(location.search).get("code") || "";
+
+// After a reload, or when the browser was closed, sit in the same seat.
+const saved = savedSeat();
+if (saved) connect({ token: saved.token });
+</script>
+</body>
+</html>

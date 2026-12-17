@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odd One Out: host screen</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wide">
+  <p class="status" id="status"></p>
+
+  <section id="closed" hidden>
+    <h1>Odd One Out</h1>
+    <p class="error" id="error"></p>
+    <button id="new" style="max-width: 20rem">Open a new table</button>
+  </section>
+
+  <!-- Waiting for players. -->
+  <section id="lobby" hidden>
+    <p class="muted">Join on your phone at <strong id="address"></strong> with the code</p>
+    <p class="bigcode" id="code"></p>
+    <h2>Players</h2>
+    <div class="card">
+      <ul class="players" id="lobby-players"></ul>
+      <p class="muted" id="lobby-hint"></p>
+    </div>
+    <button id="start" style="max-width: 20rem" disabled>Start the game</button>
+    <p class="error" id="lobby-error"></p>
+  </section>
+
+  <!-- The game. The secret word is never sent to this screen. -->
+  <section id="game" hidden>
+    <h1 id="phase"></h1>
+    <p class="timer" id="timer"></p>
+    <p class="muted" id="phase-hint"></p>
+    <div class="card">
+      <ul class="players" id="game-players"></ul>
+    </div>
+  </section>
+
+  <!-- The result. -->
+  <section id="ended" hidden>
+    <h1 id="verdict"></h1>
+    <div class="card">
+      <p>The word was</p>
+      <p class="word" id="result-word"></p>
+      <p>The odd one out was <strong id="result-odd-one"></strong>.</p>
+    </div>
+    <h2>Votes</h2>
+    <div class="card">
+      <ul class="players" id="result-players"></ul>
+    </div>
+    <button id="again" style="max-width: 20rem">Open a new table</button>
+  </section>
+</main>
+
+<script type="module">
+import { createTable, host } from "/pareakit.js";
+
+const $ = (id) => document.getElementById(id);
+let screen = null;
+let deadline = 0;
+
+function show(section) {
+  for (const id of ["closed", "lobby", "game", "ended"]) $(id).hidden = id !== section;
+}
+
+function row(player, tag, done) {
+  const li = document.createElement("li");
+  if (player.connected === false) li.className = "away";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = player.name; // as text, never as HTML
+  li.append(name);
+  if (tag) {
+    const span = document.createElement("span");
+    span.className = "tag" + (done ? " done" : "");
+    span.textContent = tag;
+    li.append(span);
+  }
+  return li;
+}
+
+async function openTable() {
+  $("error").textContent = "";
+  let code;
+  try {
+    code = await createTable();
+  } catch (err) {
+    $("error").textContent = err.message;
+    show("closed");
+    return;
+  }
+  screen = host({
+    code,
+    onStatus: (status) => { $("status").textContent = status.endsWith("connecting") ? status + "…" : ""; },
+    onView: (view, state) => (state === "lobby" ? renderLobby(view) : renderGame(view)),
+    onEnded: renderResult,
+    onError: (errorCode, message) => {
+      if ($("lobby").hidden) {
+        $("error").textContent = message;
+        show("closed");
+      } else {
+        $("lobby-error").textContent = message;
+        if (errorCode === "table_closed") { $("error").textContent = message; show("closed"); }
+      }
+    },
+  });
+}
+
+function renderLobby(view) {
+  show("lobby");
+  $("lobby-error").textContent = "";
+  $("address").textContent = location.host + "/play";
+  $("code").textContent = view.code;
+  $("lobby-players").replaceChildren(
+    ...view.players.map((p) => row(p, p.connected ? "" : "away")));
+  const missing = view.minPlayers - view.players.length;
+  $("lobby-hint").textContent = view.players.length === 0
+    ? "Nobody yet."
+    : missing > 0 ? `Waiting for ${missing} more player${missing === 1 ? "" : "s"}.` : "";
+  $("start").disabled = !view.canStart;
+}
+
+function renderGame(view) {
+  show("game");
+  deadline = Date.now() + view.secondsLeft * 1000;
+  tick();
+  const voting = view.phase === "vote";
+  $("phase").textContent = voting ? "Who is the odd one out?" : "Talk it over";
+  $("phase-hint").textContent = voting
+    ? "Vote on your phone."
+    : "Everyone but one knows the word. Describe it without saying it.";
+  $("game-players").replaceChildren(...view.players.map((p) =>
+    row(p, !p.connected ? "away" : p.done ? (voting ? "voted" : "ready") : "", p.done)));
+}
+
+function tick() {
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("timer").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+}
+setInterval(tick, 250);
+
+function renderResult(result) {
+  show("ended");
+  const oddOne = result.players.find((p) => p.id === result.oddOne);
+  $("verdict").textContent = result.caught ? "The odd one out was caught" : "The odd one out got away";
+  $("result-word").textContent = result.word;
+  $("result-odd-one").textContent = oddOne.name;
+  const names = Object.fromEntries(result.players.map((p) => [p.id, p.name]));
+  $("result-players").replaceChildren(...result.players.map((p) =>
+    row(p, (p.votedFor ? "voted " + names[p.votedFor] : "no vote") + " · got " + p.votes, p.id === result.oddOne)));
+}
+
+$("start").onclick = () => screen.start();
+$("new").onclick = openTable;
+$("again").onclick = openTable;
+
+openTable();
+</script>
+</body>
+</html>

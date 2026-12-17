@@ -1,0 +1,130 @@
+:root {
+  --bg: #f6f3ee;
+  --card: #ffffff;
+  --ink: #1d1b19;
+  --muted: #6f6a63;
+  --line: #e2ddd5;
+  --accent: #c2410c;
+  --accent-ink: #ffffff;
+  --good: #15803d;
+  --away: #a8a29e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171513;
+    --card: #23201d;
+    --ink: #f4f1ec;
+    --muted: #a8a199;
+    --line: #38342f;
+    --accent: #fb923c;
+    --accent-ink: #1d1b19;
+    --good: #4ade80;
+    --away: #6f6a63;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+main.wide { max-width: 60rem; }
+
+h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; color: var(--muted); font-weight: 600; }
+p { margin: 0.5rem 0; }
+.muted { color: var(--muted); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin: 1rem 0;
+}
+
+label { display: block; margin: 0.75rem 0 0.25rem; color: var(--muted); font-size: 0.9rem; }
+
+input {
+  width: 100%;
+  padding: 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+input.code { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 700; }
+
+button {
+  width: 100%;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button.plain { color: var(--ink); background: transparent; border: 1px solid var(--line); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+.error { color: var(--accent); min-height: 1.5em; }
+
+.status { font-size: 0.85rem; color: var(--muted); text-align: right; }
+
+/* The join code on the host screen. */
+.bigcode {
+  font-size: clamp(3.5rem, 14vw, 8rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  margin: 0.5rem 0;
+}
+
+.word {
+  font-size: 2.25rem;
+  font-weight: 800;
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.timer { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wide .timer { font-size: 3rem; }
+
+ul.players { list-style: none; margin: 0; padding: 0; }
+
+ul.players li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+ul.players li:last-child { border-bottom: 0; }
+ul.players .name { flex: 1; overflow-wrap: anywhere; }
+ul.players .away .name { color: var(--away); }
+ul.players .tag { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+ul.players .tag.done { color: var(--good); }
+ul.players button { width: auto; margin: 0; padding: 0.45rem 0.9rem; }
+
+.wide ul.players { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 2rem; }
+
+[hidden] { display: none !important; }
