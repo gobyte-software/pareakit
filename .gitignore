@@ -4,3 +4,6 @@
 # Test and build output
 *.out
 *.test
+
+# Private notes, not part of the library
+notes/
