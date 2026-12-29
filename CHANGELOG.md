@@ -4,12 +4,26 @@ All notable changes to pareakit are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
+No change to the code.
+
+### Fixed
+
+- The changelog listed the changes of v0.2.0 as unreleased, and the README said nothing had been released.
+
+## [0.2.0] - 2026-12-29
+
+### Changed
+
+- **Names are limited to letters, digits, spaces, emoji and `-`, `_`, `.`,** in any script. A name with anything else, such as `<`, `>`, `&`, a quote, a backslash or a semicolon, is refused with `bad_name`. This is a breaking change for names with an apostrophe or other punctuation.
+- The message of `bad_name` says which characters a name may have. The error code is the same.
+
 ### Added
 
-- **Names are limited to letters, digits, spaces, emoji and `-`, `_`, `.`,** in any script. A name with anything else, such as `<`, `>`, `&`, a quote, a backslash or a semicolon, is refused with `bad_name`. This is a breaking change for names with an apostrophe or other punctuation, and the message of `bad_name` changed.
 - **`Config.CodeLength`** sets the number of characters in a join code, from 4 to 12. The default is still 4.
 
-## [0.1.0]
+## [0.1.0] - 2026-12-27
 
 ### Added
 

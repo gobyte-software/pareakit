@@ -4,7 +4,7 @@ pareakit: the party game kit for Go. Parea is Greek for a group of friends hangi
 
 It gives a party game what a pub/sub server does not: rooms with a join code, game state on the server, and a different view for every player. It is a library, not a server: it plugs into any `http.Handler`, runs in one process and keeps everything in memory.
 
-> **Status: not released yet.** Everything planned for v0.1.0 is built and tested. It has not been played on real phones yet, which is the last thing the release waits for.
+> **Status: early.** The latest release is v0.2.1; the [changelog](CHANGELOG.md) says what each one changed. Until v1.0 a minor version, such as v0.3.0, may change the API. It has not been played on real phones yet.
 
 ## Install
 
