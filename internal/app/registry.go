@@ -38,6 +38,7 @@ var (
 type Registry struct {
 	idleTimeout time.Duration
 	maxTables   int
+	codeLength  int
 	now         func() time.Time
 	newCode     func() (string, error)
 	// newRoom opens the room for a fresh code. It runs with the registry
@@ -55,8 +56,9 @@ type entry struct {
 }
 
 // NewRegistry returns an empty registry. Zero or negative arguments select
-// the defaults.
-func NewRegistry(idleTimeout time.Duration, maxTables int) *Registry {
+// the defaults, and codeLength is kept within the lengths a join code may
+// have.
+func NewRegistry(idleTimeout time.Duration, maxTables, codeLength int) *Registry {
 	if idleTimeout <= 0 {
 		idleTimeout = DefaultIdleTimeout
 	}
@@ -64,14 +66,16 @@ func NewRegistry(idleTimeout time.Duration, maxTables int) *Registry {
 		maxTables = DefaultMaxTables
 	}
 	// Every code could be taken beyond this, and create would never succeed.
-	if maxTables > domain.CodeSpace {
-		maxTables = domain.CodeSpace
+	codeLength = domain.ClampCodeLength(codeLength)
+	if space := domain.CodeSpace(codeLength); maxTables > space {
+		maxTables = space
 	}
 	return &Registry{
 		idleTimeout: idleTimeout,
 		maxTables:   maxTables,
+		codeLength:  codeLength,
 		now:         time.Now,
-		newCode:     domain.RandomCode,
+		newCode:     func() (string, error) { return domain.RandomCode(codeLength) },
 		newRoom:     func(code string) *Room { return NewRoom(code, RoomConfig{}) },
 		tables:      make(map[string]*entry),
 	}
@@ -102,6 +106,9 @@ func (r *Registry) Create() (*Room, error) {
 	}
 	return nil, ErrNoFreeCode
 }
+
+// CodeLength returns the number of characters in the registry's join codes.
+func (r *Registry) CodeLength() int { return r.codeLength }
 
 // Get returns the open table with the given code, or nil.
 func (r *Registry) Get(code string) *Room {

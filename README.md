@@ -120,7 +120,8 @@ Only `NewGame` is required. Every other field of `Config` has a default, used wh
 | `NewGame` | required | Makes the game for a table, once, when play starts. |
 | `MinPlayers` | 1 | Players a table needs before it can start. |
 | `MaxPlayers` | 16 | Seats at a table. A join beyond that gets the error `table_full`. |
-| `MaxNameLength` | 24 | Longest player name, in characters. A longer one gets `bad_name`, and so does a name with control characters or characters that reorder text. |
+| `CodeLength` | 4 | Characters in a join code, from 4 to 12. Each one more multiplies the number of codes by 24: 6 characters is 191 million codes. A value outside the range is replaced by the nearest limit. |
+| `MaxNameLength` | 24 | Longest player name, in characters. A longer one gets `bad_name`, and so does a name with a character that is not allowed: see [Names](#names). |
 | `ReconnectGrace` | 60 seconds | How long a seat in the lobby is held for a player who lost their connection. |
 | `IdleTimeout` | 30 minutes | A table with no message for this long closes. |
 
@@ -164,7 +165,15 @@ The defaults are also exported as constants (`pareakit.DefaultMaxPlayers`, `pare
 
 ## Join codes
 
-A code is 4 characters from `BCDFGHJKMNPQRSTVWXZ34679`, such as `K7TQ`. There are no vowels, so codes never spell a word, and nothing that looks like something else on a screen across the room: no `L`, `0` or `1`, and no `2`, `5` or `8`, which look like `Z`, `S` and `B`. That is 331,776 codes. A new table never gets the code of a table that is still open, and players may type the code in lower case.
+A code is 4 characters from `BCDFGHJKMNPQRSTVWXZ34679`, such as `K7TQ`; `Config.CodeLength` makes it longer, up to 12. There are no vowels, so codes never spell a word, and nothing that looks like something else on a screen across the room: no `L`, `0` or `1`, and no `2`, `5` or `8`, which look like `Z`, `S` and `B`. With 4 characters that is 331,776 codes. If you change the length, change what your join page accepts too: the example's code field has `maxlength="4"`. A new table never gets the code of a table that is still open, and players may type the code in lower case.
+
+## Names
+
+A name is 1 to `MaxNameLength` characters: letters and digits of any script, spaces, emoji, and `-`, `_` and `.`. So `Στέφανος`, `José`, `李雷`, `Anna-Maria` and `Anna 👍` are names, and no two players at a table have the same one, ignoring case.
+
+Anything else gets `bad_name`. That leaves out every character that means something to HTML, JavaScript, SQL or a shell, such as `<`, `>`, `&`, `"`, `'`, `` ` ``, `\`, `/`, `;` and `=`, so a name cannot carry markup or break out of a quoted string. It also leaves out control characters, invisible characters and the ones that reorder text. The price is that `O'Brien` has to join as `OBrien`.
+
+This is a second line of defence, not the first. Still put names into a page as text (`textContent`, not `innerHTML`) and into a database with query parameters, as you would any text a stranger typed. Text your game takes in its own actions is not checked by pareakit at all.
 
 ## Reconnecting
 

@@ -19,6 +19,15 @@ const (
 	// characters.
 	DefaultMaxNameLength = domain.DefaultMaxNameLength
 
+	// DefaultCodeLength is the default number of characters in a join
+	// code.
+	DefaultCodeLength = domain.DefaultCodeLength
+
+	// MinCodeLength and MaxCodeLength are the shortest and the longest join
+	// code a Server gives out.
+	MinCodeLength = domain.MinCodeLength
+	MaxCodeLength = domain.MaxCodeLength
+
 	// DefaultReconnectGrace is the default time a seat in the lobby is held
 	// for a player who lost their connection.
 	DefaultReconnectGrace = domain.DefaultReconnectGrace
@@ -83,6 +92,13 @@ type Config struct {
 	// MaxNameLength is the longest name a player may join with, in
 	// characters. The default is DefaultMaxNameLength.
 	MaxNameLength int
+
+	// CodeLength is the number of characters in a join code. A longer code
+	// is harder to guess and more to type: each character multiplies the
+	// number of codes by 24. A value below MinCodeLength or above
+	// MaxCodeLength is replaced by that limit. The default is
+	// DefaultCodeLength.
+	CodeLength int
 
 	// ReconnectGrace is how long a seat in the lobby is held for a player
 	// who lost their connection. Once the game runs, a seat is held until
@@ -167,6 +183,7 @@ func (cfg Config) withDefaults() Config {
 	if cfg.MaxNameLength <= 0 {
 		cfg.MaxNameLength = DefaultMaxNameLength
 	}
+	cfg.CodeLength = domain.ClampCodeLength(cfg.CodeLength)
 	if cfg.ReconnectGrace <= 0 {
 		cfg.ReconnectGrace = DefaultReconnectGrace
 	}

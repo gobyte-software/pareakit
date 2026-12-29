@@ -63,7 +63,7 @@ func (ts *testServer) open() string {
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		ts.t.Fatal(err)
 	}
-	if _, ok := domain.NormalizeCode(body.Code); !ok {
+	if _, ok := domain.NormalizeCode(body.Code, ts.cfg.CodeLength); !ok {
 		ts.t.Fatalf("code = %q, not a join code", body.Code)
 	}
 	return body.Code
@@ -189,6 +189,7 @@ func TestConfigDefaults(t *testing.T) {
 		MinPlayers:          1,
 		MaxPlayers:          16,
 		MaxNameLength:       24,
+		CodeLength:          4,
 		ReconnectGrace:      60 * time.Second,
 		IdleTimeout:         30 * time.Minute,
 		MaxTables:           10000,
@@ -602,12 +603,43 @@ func TestConfigurableLimits(t *testing.T) {
 	code := ts.open()
 	c := ts.dial()
 	c.send(`{"t":"join","code":"` + code + `","name":"Stefanos"}`)
-	c.want(`{"t":"error","code":"bad_name","message":"the name must have 1 to 5 visible characters"}`)
+	c.want(`{"t":"error","code":"bad_name","message":"the name must have 1 to 5 letters, digits, spaces, emoji or - _ ."}`)
 	c.send(`{"t":"join","code":"` + code + `","name":"Stef"}`)
 	c.want(`{"t":"joined","playerId":"p1"}`)
 	other := ts.dial()
 	other.send(`{"t":"join","code":"` + code + `","name":"Anna"}`)
 	other.want(errorJSON(domain.TableFull))
+}
+
+func TestConfigurableCodeLength(t *testing.T) {
+	ts := startServer(t, Config{CodeLength: 6}, serverOptions{})
+	code := ts.open() // fails unless the code is a join code of 6 characters
+	if len(code) != 6 {
+		t.Fatalf("code = %q, want 6 characters", code)
+	}
+	c := ts.dial()
+	// A code of the default length cannot be a table here.
+	c.send(`{"t":"join","code":"` + code[:4] + `","name":"Anna"}`)
+	c.want(errorJSON(domain.NoTable))
+	c.send(`{"t":"join","code":"` + strings.ToLower(code) + `","name":"Anna"}`)
+	c.want(`{"t":"joined","playerId":"p1"}`)
+	// The token starts with the whole code, so the seat is found again.
+	if !strings.HasPrefix(c.token, code+".") {
+		t.Fatalf("token = %q, want it to start with %q", c.token, code+".")
+	}
+}
+
+func TestCodeLengthLimits(t *testing.T) {
+	for _, tt := range []struct{ in, want int }{
+		{0, DefaultCodeLength},
+		{2, MinCodeLength},
+		{8, 8},
+		{99, MaxCodeLength},
+	} {
+		if got := (Config{CodeLength: tt.in}).withDefaults().CodeLength; got != tt.want {
+			t.Errorf("CodeLength %d became %d, want %d", tt.in, got, tt.want)
+		}
+	}
 }
 
 func TestReconnectOverWebSocket(t *testing.T) {

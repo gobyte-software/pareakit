@@ -30,7 +30,7 @@ func TestServiceOpenAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := domain.NormalizeCode(r.Code()); !ok {
+	if _, ok := domain.NormalizeCode(r.Code(), domain.DefaultCodeLength); !ok {
 		t.Fatalf("code = %q, not a join code", r.Code())
 	}
 	// What a player types need not be tidy.

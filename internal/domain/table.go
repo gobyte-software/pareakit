@@ -213,7 +213,7 @@ func (t *Table) Join(c Conn, name string) {
 		return
 	}
 	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n < 1 || n > t.cfg.MaxNameLength || !utf8.ValidString(name) || strings.ContainsFunc(name, unprintable) {
+	if n := utf8.RuneCountInString(name); n < 1 || n > t.cfg.MaxNameLength || !utf8.ValidString(name) || strings.ContainsFunc(name, notForNames) {
 		c.Send(BadName(t.cfg.MaxNameLength))
 		return
 	}
@@ -237,11 +237,29 @@ func (t *Table) Join(c Conn, name string) {
 	t.dirty = true
 }
 
-// unprintable reports whether r has no place in a name: a control
-// character, or one that reorders the text around it, which could make one
-// name look like another on screen.
-func unprintable(r rune) bool {
-	return unicode.IsControl(r) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
+// notForNames reports whether r has no place in a name. A name is made of
+// letters and digits of any script, the marks that go with them, spaces,
+// emoji, and hyphen, underscore and full stop.
+//
+// Everything else is refused, and that is on purpose a short list of what
+// is allowed, not a list of what is dangerous. It leaves out the characters
+// that mean something to HTML, JavaScript, SQL, a shell or a file path,
+// such as < > & " ' ` \ / ; = ( ) and %, so a name that ends up in a page
+// or a query a game wrote carelessly cannot change what that page or query
+// does. It also leaves out control characters, the invisible ones, and the
+// ones that reorder the text around them, which could make one name look
+// like another on screen.
+func notForNames(r rune) bool {
+	switch {
+	case unicode.IsLetter(r), unicode.IsMark(r), unicode.IsDigit(r):
+		return false
+	case r == ' ', r == '-', r == '_', r == '.':
+		return false
+	case unicode.Is(unicode.So, r), r >= 0x1F3FB && r <= 0x1F3FF:
+		// Emoji are "other symbols"; the second range is their skin tones.
+		return false
+	}
+	return true
 }
 
 // Resume gives the seat that token belongs to to connection c.

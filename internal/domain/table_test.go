@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,6 +142,35 @@ func TestJoinRejections(t *testing.T) {
 		{"nul\x00", BadName(DefaultMaxNameLength)},
 		{"\u202eanna", BadName(DefaultMaxNameLength)}, // right-to-left override
 		{"\u2066anna\u2069", BadName(DefaultMaxNameLength)},
+		{"an\u200dna", BadName(DefaultMaxNameLength)},  // invisible joiner
+		{"anna\u00a0b", BadName(DefaultMaxNameLength)}, // a space that is not the space
+		// Characters that mean something to HTML, JavaScript, SQL or a shell.
+		{"<script>", BadName(DefaultMaxNameLength)},
+		{"<img src=x>", BadName(DefaultMaxNameLength)},
+		{"a&lt;b", BadName(DefaultMaxNameLength)},
+		{`a"onload="x`, BadName(DefaultMaxNameLength)},
+		{"x' OR '1'='1", BadName(DefaultMaxNameLength)},
+		{"x'; DROP TABLE p", BadName(DefaultMaxNameLength)},
+		{"O’Brien", BadName(DefaultMaxNameLength)},
+		{"a`b", BadName(DefaultMaxNameLength)},
+		{`a\b`, BadName(DefaultMaxNameLength)},
+		{"a/b", BadName(DefaultMaxNameLength)},
+		{"a;b", BadName(DefaultMaxNameLength)},
+		{"a=b", BadName(DefaultMaxNameLength)},
+		{"a(b)", BadName(DefaultMaxNameLength)},
+		{"${a}", BadName(DefaultMaxNameLength)},
+		{"a%27b", BadName(DefaultMaxNameLength)},
+		{"a*b", BadName(DefaultMaxNameLength)},
+		{"a+b", BadName(DefaultMaxNameLength)},
+		{"a^b", BadName(DefaultMaxNameLength)},
+		{"a|b", BadName(DefaultMaxNameLength)},
+		{"a#b", BadName(DefaultMaxNameLength)},
+		{"a@b", BadName(DefaultMaxNameLength)},
+		{"a:b", BadName(DefaultMaxNameLength)},
+		{"a,b", BadName(DefaultMaxNameLength)},
+		{"a!b", BadName(DefaultMaxNameLength)},
+		{"a?b", BadName(DefaultMaxNameLength)},
+		{"＜script＞", BadName(DefaultMaxNameLength)}, // full-width, which some systems fold to < >
 		{"a", NameTaken},
 		{" A ", NameTaken},
 	}
@@ -154,6 +184,17 @@ func TestJoinRejections(t *testing.T) {
 	long := &fakeConn{}
 	tbl.Join(long, strings.Repeat("ω", DefaultMaxNameLength))
 	expect(t, tbl, long, newJoined("p2", ""))
+
+	// Names people have: any script, accents, digits, emoji, and - _ .
+	wide := openTable(t, Config{MaxPlayers: 20})
+	for i, name := range []string{
+		"Anna", "Στέφανος", "José", "Jose\u0301", "Zoë", "李雷", "محمد", "Анна",
+		"Anna-Maria", "player_1", "J.R.", "Anna B", "7", "🎲", "Anna 👍🏽", "नमस्ते",
+	} {
+		c := &fakeConn{}
+		wide.Join(c, name)
+		expect(t, wide, c, newJoined("p"+strconv.Itoa(i+1), ""))
+	}
 
 	// One connection is one seat.
 	tbl.Join(a, "Again")

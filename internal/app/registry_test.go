@@ -25,12 +25,12 @@ func codeSequence(codes ...string) (gen func() (string, error), calls *int) {
 }
 
 func TestRegistryCreateAndGet(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	tbl, err := r.Create()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := domain.NormalizeCode(tbl.Code()); !ok {
+	if _, ok := domain.NormalizeCode(tbl.Code(), domain.DefaultCodeLength); !ok {
 		t.Fatalf("table code %q is not a valid code", tbl.Code())
 	}
 	if got := r.Get(tbl.Code()); got != tbl {
@@ -45,20 +45,20 @@ func TestRegistryCreateAndGet(t *testing.T) {
 }
 
 func TestRegistryDefaults(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	if r.idleTimeout != DefaultIdleTimeout {
 		t.Errorf("idleTimeout = %v, want %v", r.idleTimeout, DefaultIdleTimeout)
 	}
 	if r.maxTables != DefaultMaxTables {
 		t.Errorf("maxTables = %d, want %d", r.maxTables, DefaultMaxTables)
 	}
-	if r := NewRegistry(0, domain.CodeSpace+1); r.maxTables != domain.CodeSpace {
-		t.Errorf("maxTables = %d, want it capped at %d", r.maxTables, domain.CodeSpace)
+	if r := NewRegistry(0, domain.CodeSpace(4)+1, 4); r.maxTables != domain.CodeSpace(4) {
+		t.Errorf("maxTables = %d, want it capped at %d", r.maxTables, domain.CodeSpace(4))
 	}
 }
 
 func TestRegistryCollisionRetries(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	gen, calls := codeSequence("BCDF", "BCDF", "BCDF", "GHJK")
 	r.newCode = gen
 
@@ -82,7 +82,7 @@ func TestRegistryCollisionRetries(t *testing.T) {
 }
 
 func TestRegistryGivesUpAfterTooManyCollisions(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	calls := 0
 	r.newCode = func() (string, error) {
 		calls++
@@ -104,7 +104,7 @@ func TestRegistryGivesUpAfterTooManyCollisions(t *testing.T) {
 }
 
 func TestRegistryGeneratorError(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	boom := errors.New("boom")
 	r.newCode = func() (string, error) { return "", boom }
 	if _, err := r.Create(); !errors.Is(err, boom) {
@@ -113,7 +113,7 @@ func TestRegistryGeneratorError(t *testing.T) {
 }
 
 func TestRegistryMaxTables(t *testing.T) {
-	r := NewRegistry(0, 2)
+	r := NewRegistry(0, 2, 0)
 	for range 2 {
 		if _, err := r.Create(); err != nil {
 			t.Fatal(err)
@@ -125,7 +125,7 @@ func TestRegistryMaxTables(t *testing.T) {
 }
 
 func TestRegistryRemoveFreesCode(t *testing.T) {
-	r := NewRegistry(0, 1)
+	r := NewRegistry(0, 1, 0)
 	gen, _ := codeSequence("BCDF", "BCDF")
 	r.newCode = gen
 
@@ -159,7 +159,7 @@ func TestRegistryRemoveFreesCode(t *testing.T) {
 
 func TestRegistrySweepClosesIdleTables(t *testing.T) {
 	clock := testutil.NewClock()
-	r := NewRegistry(30*time.Minute, 0)
+	r := NewRegistry(30*time.Minute, 0, 0)
 	r.now = clock.Now
 
 	old, err := r.Create()
@@ -195,7 +195,7 @@ func TestRegistrySweepClosesIdleTables(t *testing.T) {
 
 func TestRegistryTouchRestartsIdleTimeout(t *testing.T) {
 	clock := testutil.NewClock()
-	r := NewRegistry(30*time.Minute, 0)
+	r := NewRegistry(30*time.Minute, 0, 0)
 	r.now = clock.Now
 
 	tbl, err := r.Create()
@@ -218,7 +218,7 @@ func TestRegistryTouchRestartsIdleTimeout(t *testing.T) {
 
 func TestRegistrySweepFreesSlotAndCode(t *testing.T) {
 	clock := testutil.NewClock()
-	r := NewRegistry(time.Minute, 1)
+	r := NewRegistry(time.Minute, 1, 0)
 	r.now = clock.Now
 	gen, _ := codeSequence("BCDF", "BCDF")
 	r.newCode = gen
@@ -234,7 +234,7 @@ func TestRegistrySweepFreesSlotAndCode(t *testing.T) {
 }
 
 func TestRegistryConcurrentUse(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	const workers, each = 16, 100
 
 	var mu sync.Mutex
@@ -270,7 +270,7 @@ func TestRegistryConcurrentUse(t *testing.T) {
 }
 
 func TestRegistryShutdown(t *testing.T) {
-	r := NewRegistry(0, 0)
+	r := NewRegistry(0, 0, 0)
 	first, err := r.Create()
 	if err != nil {
 		t.Fatal(err)

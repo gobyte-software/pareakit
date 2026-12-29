@@ -64,6 +64,7 @@ func newServer(cfg Config, opts serverOptions) *Server {
 		},
 		IdleTimeout: cfg.IdleTimeout,
 		MaxTables:   cfg.MaxTables,
+		CodeLength:  cfg.CodeLength,
 		Logger:      cfg.Logger,
 		// Clients the limiters have not heard from for a while are
 		// forgotten in the same sweep that closes idle tables.

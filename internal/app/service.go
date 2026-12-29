@@ -21,6 +21,9 @@ type Config struct {
 	IdleTimeout time.Duration
 	// MaxTables limits the rooms open at once. Zero means DefaultMaxTables.
 	MaxTables int
+	// CodeLength is the number of characters in a join code. Zero means
+	// domain.DefaultCodeLength.
+	CodeLength int
 
 	// Logger receives the service's log. Nil means slog.Default.
 	Logger *slog.Logger
@@ -33,7 +36,7 @@ type Config struct {
 
 	Now        func() time.Time       // nil means time.Now
 	SweepEvery time.Duration          // zero means every minute
-	NewCode    func() (string, error) // nil means domain.RandomCode
+	NewCode    func() (string, error) // nil means a domain.RandomCode of CodeLength
 	// AfterFunc is the timer for tables; nil means time.AfterFunc.
 	AfterFunc func(d time.Duration, f func()) (stop func() bool)
 }
@@ -66,7 +69,7 @@ func NewService(cfg Config) *Service {
 	s := &Service{
 		cfg:    cfg,
 		logger: cfg.Logger,
-		reg:    NewRegistry(cfg.IdleTimeout, cfg.MaxTables),
+		reg:    NewRegistry(cfg.IdleTimeout, cfg.MaxTables, cfg.CodeLength),
 		stop:   make(chan struct{}),
 	}
 	if cfg.Now != nil {
@@ -127,7 +130,7 @@ func (s *Service) Open() (*Room, error) {
 // Find returns the open table with the code a player typed, or nil. The
 // code may be in lower case and have spaces around it.
 func (s *Service) Find(typed string) *Room {
-	code, ok := domain.NormalizeCode(typed)
+	code, ok := domain.NormalizeCode(typed, s.reg.CodeLength())
 	if !ok {
 		return nil
 	}

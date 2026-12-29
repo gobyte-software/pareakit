@@ -85,9 +85,9 @@ func NewRefusal(code, message string) Refusal {
 }
 
 // BadName is the refusal for a name that is empty, longer than longest
-// characters, or has characters that cannot be shown.
+// characters, or has characters a name may not have.
 func BadName(longest int) Refusal {
-	return NewRefusal("bad_name", "the name must have 1 to "+strconv.Itoa(longest)+" visible characters")
+	return NewRefusal("bad_name", "the name must have 1 to "+strconv.Itoa(longest)+" letters, digits, spaces, emoji or - _ .")
 }
 
 // The refusals a client can receive, besides the ones a game makes.
